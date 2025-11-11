@@ -1,0 +1,84 @@
+# protein_structure_analysis.R
+# Protein Structure Analysis Script
+# Downloads a protein, extracts C-alpha atoms, generates an interactive 3D plot, and saves a summary.
+
+# =======================
+# Install required packages (if not installed)
+# =======================
+required_packages <- c("bio3d", "plotly")
+for(pkg in required_packages){
+  if(!require(pkg, character.only = TRUE)){
+    install.packages(pkg, dependencies = TRUE)
+    library(pkg, character.only = TRUE)
+  }
+}
+
+# =======================
+# User-defined variables
+# =======================
+pdb_id <- "1A3N"        # PDB ID of the protein to download
+output_summary <- "protein_summary.csv"
+output_plot <- "protein_3D_plot.html"
+
+# =======================
+# Step 1: Download protein structure
+# =======================
+cat("Downloading PDB file for", pdb_id, "...\n")
+pdb <- read.pdb(pdb_id)
+
+# =======================
+# Step 2: Extract C-alpha (Cα) atoms
+# =======================
+cat("Extracting C-alpha atoms...\n")
+ca_selection <- atom.select(pdb, "calpha")
+coords <- pdb$xyz[ca_selection$xyz]
+
+# Convert to matrix with 3 columns (X, Y, Z)
+coords_matrix <- matrix(coords, ncol = 3, byrow = TRUE)
+colnames(coords_matrix) <- c("X", "Y", "Z")
+
+# =======================
+# Step 3: Generate interactive 3D plot
+# =======================
+cat("Generating interactive 3D plot...\n")
+library(plotly)
+
+plot_3D <- plot_ly(
+  x = coords_matrix[,1],
+  y = coords_matrix[,2],
+  z = coords_matrix[,3],
+  type = "scatter3d",
+  mode = "lines+markers",
+  marker = list(size = 3, color = "blue"),
+  line = list(width = 4, color = "red")
+) %>%
+  layout(
+    scene = list(
+      xaxis = list(title = "X"),
+      yaxis = list(title = "Y"),
+      zaxis = list(title = "Z")
+    ),
+    title = paste("3D Structure of", pdb_id, "(C-alpha atoms)")
+  )
+
+# Save the interactive plot as HTML
+htmlwidgets::saveWidget(plot_3D, output_plot)
+cat("3D plot saved as", output_plot, "\n")
+
+# =======================
+# Step 4: Save summary of C-alpha atoms
+# =======================
+cat("Saving summary of C-alpha atoms...\n")
+summary_df <- data.frame(
+  Atom = pdb$atom[ca_selection$atom, "elety"],
+  Residue = pdb$atom[ca_selection$atom, "resid"],
+  Chain = pdb$atom[ca_selection$atom, "chain"],
+  X = coords_matrix[,1],
+  Y = coords_matrix[,2],
+  Z = coords_matrix[,3]
+)
+
+write.csv(summary_df, output_summary, row.names = FALSE)
+cat("Summary saved as", output_summary, "\n")
+
+cat("Protein structure analysis completed successfully!\n")
